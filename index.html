@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b12"><title>Movie World</title><link rel="stylesheet" href="/style.css"></head>
+<body><header><a class="brand" href="/">MOVIE <b>WORLD</b></a><nav><a href="#videos">Explore</a><a href="/admin.html">Admin</a></nav></header>
+<main><section class="hero"><div><small>WATCH · DISCOVER · SHARE</small><h1>Your World of Videos.</h1><p>Movies, cartoons, web series, learning videos and more — all in one place.</p><a class="button" href="#videos">Explore Videos</a></div></section>
+<div class="tools"><input id="search" placeholder="Search videos…" aria-label="Search videos"><select id="category"><option value="">All categories</option><option>Movies</option><option>Web Series</option><option>Cartoons</option><option>Education</option><option>Entertainment</option><option>Music</option><option>Other</option></select></div>
+<h2 id="videos">Latest Videos</h2><section id="grid" class="grid"><p class="muted">Loading videos…</p></section></main>
+<div id="viewer" class="viewer"><div class="player"><button id="close" class="close">Close ✕</button><video id="video" controls playsinline></video><div class="playerText"><h2 id="vtitle"></h2><p id="vdesc"></p></div></div></div>
+<footer>© <span id="year"></span> Movie World · Only upload videos you own or are authorized to publish.</footer><script src="/app.js"></script></body></html>
