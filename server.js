@@ -17,6 +17,7 @@ const PORT = Number(process.env.PORT || 3000);
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY;
+
 const BUCKET = "videos";
 const MAX_UPLOAD_MB = 50;
 const SIGNED_URL_SECONDS = 3600;
@@ -44,7 +45,27 @@ app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
 app.use(helmet({
-  crossOriginResourcePolicy: { policy: "cross-origin" }
+  crossOriginResourcePolicy: { policy: "cross-origin" },
+  contentSecurityPolicy: {
+    directives: {
+      ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+      "img-src": [
+        "'self'",
+        "data:",
+        "blob:",
+        "https://amnuvkakzwznksfplezp.supabase.co"
+      ],
+      "media-src": [
+        "'self'",
+        "blob:",
+        "https://amnuvkakzwznksfplezp.supabase.co"
+      ],
+      "connect-src": [
+        "'self'",
+        "https://amnuvkakzwznksfplezp.supabase.co"
+      ]
+    }
+  }
 }));
 
 app.use(express.json({ limit: "100kb" }));
@@ -131,14 +152,53 @@ async function removeFiles(paths) {
   if (error) throw error;
 }
 
-async function makeSignedUrl(storagePath) {
-  if (!storagePath) return "";
+// Find the real thumbnail filename in Storage.
+async function resolveStoragePath(storagePath, isThumbnail = false) {
+  if (!storagePath) return null;
+
+  const parts = storagePath.split("/");
+  const fileName = parts.pop();
+  const folder = parts.join("/");
 
   const { data, error } = await supabase.storage
     .from(BUCKET)
-    .createSignedUrl(storagePath, SIGNED_URL_SECONDS);
+    .list(folder, { limit: 100 });
 
   if (error) throw error;
+
+  const exactFile = (data || []).find(
+    file => file.name === fileName
+  );
+
+  if (exactFile) return storagePath;
+
+  if (isThumbnail) {
+    const actualThumbnail = (data || []).find(file =>
+      /^thumbnail\.(jpg|jpeg|png|webp|gif)$/i.test(file.name)
+    );
+
+    if (actualThumbnail) {
+      return `${folder}/${actualThumbnail.name}`;
+    }
+  }
+
+  throw new Error(`Storage file not found: ${storagePath}`);
+}
+
+async function makeSignedUrl(storagePath, isThumbnail = false) {
+  if (!storagePath) return "";
+
+  const actualPath = await resolveStoragePath(
+    storagePath,
+    isThumbnail
+  );
+
+  const { data, error } = await supabase.storage
+    .from(BUCKET)
+    .createSignedUrl(actualPath, SIGNED_URL_SECONDS);
+
+  if (error) throw error;
+
   return data.signedUrl;
 }
 
@@ -152,17 +212,19 @@ app.get("/api/videos", async (_req, res) => {
 
     if (error) throw error;
 
-    const videos = await Promise.all(data.map(async item => ({
-      id: item.id,
-      title: item.title,
-      category: item.category,
-      description: item.description,
-      videoUrl: await makeSignedUrl(item.video_path),
-      thumbnailUrl: item.thumbnail_path
-        ? await makeSignedUrl(item.thumbnail_path)
-        : "",
-      createdAt: item.created_at
-    })));
+    const videos = await Promise.all(
+      data.map(async item => ({
+        id: item.id,
+        title: item.title,
+        category: item.category,
+        description: item.description,
+        videoUrl: await makeSignedUrl(item.video_path),
+        thumbnailUrl: item.thumbnail_path
+          ? await makeSignedUrl(item.thumbnail_path, true)
+          : "",
+        createdAt: item.created_at
+      }))
+    );
 
     res.json(videos);
   } catch (err) {
@@ -276,7 +338,7 @@ app.post(
         description: data.description,
         videoUrl: await makeSignedUrl(data.video_path),
         thumbnailUrl: data.thumbnail_path
-          ? await makeSignedUrl(data.thumbnail_path)
+          ? await makeSignedUrl(data.thumbnail_path, true)
           : "",
         createdAt: data.created_at
       });
@@ -362,3 +424,4 @@ app.use((err, _req, res, _next) => {
 app.listen(PORT, () => {
   console.log(`Movie World running on port ${PORT}`);
 });
+
